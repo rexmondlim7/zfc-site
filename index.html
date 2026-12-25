@@ -566,7 +566,7 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
     function squat(d,x,b,hook){var A=[x,.08],th=(2+30*d)*Math.PI/180,K=[A[0]+.44*Math.sin(th),A[1]+.44*Math.cos(th)],B=[x+.07,lerp(1.463,.8,d)],
       S=[B[0]+.055,B[1]+.005],Hp=hinge(K,.44,S,.52,1),Bd=[B[0],Math.max(B[1],hook||0)],G=[Bd[0]-.012,Bd[1]-.02],E=hinge(S,.31,G,.29,1),
       C=toward(S,(S[0]-Hp[0])/.52*.5+.1,(S[1]-Hp[1])/.52*.5+.5,.2);
-      return {parts:trunk(S,Hp,C).concat(lung(S,Hp,.5,.74,.1,.132,.05,b||0),leg(Hp,K,A),arm(S,E,G)),bar:Bd,path:[.8,1.463]};}
+      return {parts:trunk(S,Hp,C).concat(lung(S,Hp,.5,.74,.1,.122,.03,b||0),leg(Hp,K,A),arm(S,E,G)),bar:Bd,path:[.8,1.463]};}
     /* the deadlift. k takes the slack out before the bar moves: he pulls back against it, the arms go taut, the shins come upright and the shoulders
        come back to sit above the bar. l then takes the bar from the floor to the top with the body just straight. m is the lockout: hips through, shoulders back. */
     function dead(l,x,m,k){var A=[x,.08],th=lerp(16,8,k)*(1-Math.min(1,l*1.5))*Math.PI/180,K=[A[0]+.44*Math.sin(th),A[1]+.44*Math.cos(th)],B=[x+.075,lerp(.225,.883,l)],
@@ -574,9 +574,9 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
       C=toward(S,(S[0]-Hp[0])/.52*.5+.12-.06*m,(S[1]-Hp[1])/.52*.5+.5+.14*k*(1-l),.2);
       return {parts:trunk(S,Hp,C).concat(leg(Hp,K,A),arm(S,E,B)),bar:B,path:[.225,.883]};}
     /* the bench press: d is how far down the bar is, b the breath held in the chest. A full chest comes up to meet the bar. */
-    function bench(d,x,b){var S=[x,.575],Hp=[x+.5,.545],K=[x+.93,.47],A=[x+.71,.08],C=[x-.215,.585],e=d*d*(3-2*d),B=[x+lerp(.02,.17,e),lerp(1.165,.79,d)],
+    function bench(d,x,b){var S=[x,.575],Hp=[x+.5,.545],K=[x+.93,.47],A=[x+.71,.08],C=[x-.215,.585],e=d*d*(3-2*d),B=[x+lerp(.02,.17,e),lerp(1.165,.75,d)],
       E=hinge(S,.31,B,.29,-1);
-      return {parts:trunk(S,Hp,C).concat(lung(S,Hp,.1,.36,.115,.15,.055,b||0),leg(Hp,K,A),arm(S,E,B)),bar:B,path:[.79,1.165]};}
+      return {parts:trunk(S,Hp,C).concat(lung(S,Hp,.1,.36,.115,.135,.03,b||0),leg(Hp,K,A),arm(S,E,B)),bar:B,path:[.75,1.165]};}
     /* walking, both legs and both arms; with the bar on the back the hands stay on it. grab is a point both hands go up to, and how far along they are */
     function walk(x,ph,carry,m,reach,grab){var Hp=[x-.02,.945+.01*m*Math.cos(2*ph)-(grab?grab[2]*.045:0)],S=[Hp[0]+.035,Hp[1]+.519],C=[S[0]+.035,S[1]+.2],P=trunk(S,Hp,C),B=null;
       [0,Math.PI].forEach(function(o){var f=ph+o,A=[Hp[0]+.26*m*Math.sin(f),.08+Math.max(0,Math.cos(f))*.07*m];P=P.concat(leg(Hp,hinge(Hp,.44,A,.44,1),A));
