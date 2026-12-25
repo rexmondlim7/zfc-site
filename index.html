@@ -545,7 +545,7 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
     function mk(){return document.createElement('canvas');}
     var c=cv.getContext('2d'),sc=mk(),off=mk(),g1=mk(),g2=mk(),q=sc.getContext('2d');
     var still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
-    var HP=Math.PI/2,TAU=Math.PI*2,W=0,H=0,k=1,raf=0,idle=0;
+    var HP=Math.PI/2,TAU=Math.PI*2,W=0,H=0,k=1,raf=0,idle=0,HOOK=1.416,UNDER=(1.463-1.416)/.663;
     document.documentElement.className+=' gymon';
     function lerp(a,b,t){return a+(b-a)*t;}
     function cl(x){return Math.max(0,Math.min(1,x));}
@@ -559,23 +559,30 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
     function trunk(S,Hp,C){return [[C,C,.1,.1],[S,C,.056,.05],[S,Hp,.136,.106],[Hp,Hp,.12,.12]];}
     function leg(Hp,K,A){return [[Hp,K,.102,.066],[K,A,.066,.04],[[A[0]-.055,A[1]-.045],[A[0]+.17,A[1]-.05],.036,.028]];}
     function arm(S,E,G){return [[S,E,.062,.047],[E,G,.047,.033],[G,G,.042,.042]];}
-    function squat(d,x){var A=[x,.08],th=(2+30*d)*Math.PI/180,K=[A[0]+.44*Math.sin(th),A[1]+.44*Math.cos(th)],B=[x+.07,lerp(1.463,.8,d)],
-      S=[B[0]+.055,B[1]+.005],Hp=hinge(K,.44,S,.52,1),G=[B[0]-.012,B[1]-.02],E=hinge(S,.31,G,.29,1),
+    /* the breath: a rounded length on the front of the trunk that the outline swells with. b is how full, 0 to 1; empty, it sits hidden inside the trunk */
+    function lung(S,Hp,t0,t1,r0,r1,out,b){var ux=(S[0]-Hp[0])/.52,uy=(S[1]-Hp[1])/.52,r=lerp(r0,r1,b);
+      return [[[lerp(S[0],Hp[0],t0)+uy*out*b,lerp(S[1],Hp[1],t0)-ux*out*b],[lerp(S[0],Hp[0],t1)+uy*out*b,lerp(S[1],Hp[1],t1)-ux*out*b],r,r*.94]];}
+    /* the squat: d is how deep, b the breath held in the belly. hook is the height of a bar still resting in the rack: while he is lower than it, his hands are on it and it stays put */
+    function squat(d,x,b,hook){var A=[x,.08],th=(2+30*d)*Math.PI/180,K=[A[0]+.44*Math.sin(th),A[1]+.44*Math.cos(th)],B=[x+.07,lerp(1.463,.8,d)],
+      S=[B[0]+.055,B[1]+.005],Hp=hinge(K,.44,S,.52,1),Bd=[B[0],Math.max(B[1],hook||0)],G=[Bd[0]-.012,Bd[1]-.02],E=hinge(S,.31,G,.29,1),
       C=toward(S,(S[0]-Hp[0])/.52*.5+.1,(S[1]-Hp[1])/.52*.5+.5,.2);
-      return {parts:trunk(S,Hp,C).concat(leg(Hp,K,A),arm(S,E,G)),bar:B,path:[.8,1.463]};}
-    /* the deadlift: l takes the bar from the floor to the top with the body just straight; m is the lockout, hips pushed through and shoulders back */
-    function dead(l,x,m){var A=[x,.08],th=14*(1-Math.min(1,l*1.5))*Math.PI/180,K=[A[0]+.44*Math.sin(th),A[1]+.44*Math.cos(th)],B=[x+.075,lerp(.225,.883,l)],
-      sx=lerp(lerp(.1,-.06,l),-.1,m),S=[B[0]+sx,B[1]+Math.sqrt(.36-sx*sx)],Hp=hinge(K,.44,S,.52,m>0?-1:1),E=[lerp(S[0],B[0],.52),lerp(S[1],B[1],.52)],
-      C=toward(S,(S[0]-Hp[0])/.52*.5+.12-.06*m,(S[1]-Hp[1])/.52*.5+.5,.2);
+      return {parts:trunk(S,Hp,C).concat(lung(S,Hp,.5,.74,.1,.132,.05,b||0),leg(Hp,K,A),arm(S,E,G)),bar:Bd,path:[.8,1.463]};}
+    /* the deadlift. k takes the slack out before the bar moves: he pulls back against it, the arms go taut, the shins come upright and the shoulders
+       come back to sit above the bar. l then takes the bar from the floor to the top with the body just straight. m is the lockout: hips through, shoulders back. */
+    function dead(l,x,m,k){var A=[x,.08],th=lerp(16,8,k)*(1-Math.min(1,l*1.5))*Math.PI/180,K=[A[0]+.44*Math.sin(th),A[1]+.44*Math.cos(th)],B=[x+.075,lerp(.225,.883,l)],
+      sx=lerp(lerp(lerp(.14,.01,k),-.06,l),-.1,m),R=lerp(.572,.6,Math.max(k,l)),S=[B[0]+sx,B[1]+Math.sqrt(R*R-sx*sx)],Hp=hinge(K,.44,S,.52,m>0?-1:1),E=hinge(S,.31,B,.29,-1),
+      C=toward(S,(S[0]-Hp[0])/.52*.5+.12-.06*m,(S[1]-Hp[1])/.52*.5+.5+.14*k*(1-l),.2);
       return {parts:trunk(S,Hp,C).concat(leg(Hp,K,A),arm(S,E,B)),bar:B,path:[.225,.883]};}
-    function bench(d,x){var S=[x,.575],Hp=[x+.5,.545],K=[x+.93,.47],A=[x+.71,.08],C=[x-.215,.585],e=d*d*(3-2*d),B=[x+lerp(.02,.17,e),lerp(1.165,.725,d)],
+    /* the bench press: d is how far down the bar is, b the breath held in the chest. A full chest comes up to meet the bar. */
+    function bench(d,x,b){var S=[x,.575],Hp=[x+.5,.545],K=[x+.93,.47],A=[x+.71,.08],C=[x-.215,.585],e=d*d*(3-2*d),B=[x+lerp(.02,.17,e),lerp(1.165,.79,d)],
       E=hinge(S,.31,B,.29,-1);
-      return {parts:trunk(S,Hp,C).concat(leg(Hp,K,A),arm(S,E,B)),bar:B,path:[.725,1.165]};}
-    /* walking, both legs and both arms; with the bar on the back the hands stay on it */
-    function walk(x,ph,carry,m,reach){var Hp=[x-.02,.945+.01*m*Math.cos(2*ph)],S=[Hp[0]+.035,Hp[1]+.519],C=[S[0]+.035,S[1]+.2],P=trunk(S,Hp,C),B=null;
+      return {parts:trunk(S,Hp,C).concat(lung(S,Hp,.1,.36,.115,.15,.055,b||0),leg(Hp,K,A),arm(S,E,B)),bar:B,path:[.79,1.165]};}
+    /* walking, both legs and both arms; with the bar on the back the hands stay on it. grab is a point both hands go up to, and how far along they are */
+    function walk(x,ph,carry,m,reach,grab){var Hp=[x-.02,.945+.01*m*Math.cos(2*ph)-(grab?grab[2]*.045:0)],S=[Hp[0]+.035,Hp[1]+.519],C=[S[0]+.035,S[1]+.2],P=trunk(S,Hp,C),B=null;
       [0,Math.PI].forEach(function(o){var f=ph+o,A=[Hp[0]+.26*m*Math.sin(f),.08+Math.max(0,Math.cos(f))*.07*m];P=P.concat(leg(Hp,hinge(Hp,.44,A,.44,1),A));
         if(!carry){var G=[S[0]+.02-.2*m*Math.sin(f),S[1]-.555+.03*m*Math.abs(Math.sin(f))];
           if(reach&&!o)G=[lerp(G[0],S[0]+.3,reach),lerp(G[1],1.2,reach)];
+          if(grab)G=[lerp(G[0],grab[0],grab[2]),lerp(G[1],grab[1],grab[2])];
           P=P.concat(arm(S,hinge(S,.31,G,.29,-1),G));}});
       if(carry){B=[S[0]-.055,S[1]-.005];var G2=[B[0]-.012,B[1]-.02];P=P.concat(arm(S,hinge(S,.31,G2,.29,1),G2));}
       return {parts:P,bar:B,path:null};}
@@ -604,23 +611,27 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
       if(i===0){
         var xw=xs-.315;
         if(still)P=squat(0,0);
-        else if(u<.16){L=0;x=lerp(xin,xw,cl((u-.02)/.14));P=walk(x,TAU*x/1.25,false,Math.min(1,(xw-x)/.3),0);}
-        else if(u<.27){L=flick((u-.2)/.04);P=walk(xw,0,false,0,ss(.16,.19,u)*(1-ss(.245,.27,u)));}
-        else if(u<.38){x=lerp(xw,xr,(u-.27)/.11);P=walk(x,TAU*x/1.25,false,Math.min(1,(x-xw)/.3,(xr-x)/.3),0);}
-        else if(u<.42)P=squat(0,xr);
-        else if(u<.5){w=(u-.42)/.08;x=lerp(xr,0,ss(0,1,w));P=walk(x,TAU*x/.5,true,Math.min(1,4*w*(1-w)),0);}
-        else{v=cl((u-.5)/.44);P=squat(.5-.5*Math.cos(2*TAU*v),0);}
-        if(!P.bar)P.bar=[xr+.07,1.463];
+        else if(u<.15){L=0;x=lerp(xin,xw,cl((u-.02)/.13));P=walk(x,TAU*x/1.25,false,Math.min(1,(xw-x)/.3),0);}
+        else if(u<.25){L=flick((u-.185)/.04);P=walk(xw,0,false,0,ss(.15,.18,u)*(1-ss(.225,.25,u)));}
+        /* to the rack; over the last steps the hands go up to the bar */
+        else if(u<.33){w=(u-.25)/.08;x=lerp(xw,xr,w);P=walk(x,TAU*x/1.25,false,Math.min(1,(x-xw)/.3,(xr-x)/.3),0,[xr+.058,HOOK-.02,ss(.62,1,w)]);}
+        /* under the bar: he comes up into it so it sits on the traps, sets, then stands it out of the rack */
+        else if(u<.41){w=(u-.33)/.08;P=squat(lerp(.14,UNDER,ss(0,.32,w))*(1-ss(.56,1,w)),xr,0,HOOK);P.path=null;}
+        else if(u<.47){w=(u-.41)/.06;x=lerp(xr,0,ss(0,1,w));P=walk(x,TAU*x/.5,true,Math.min(1,4*w*(1-w)),0);}
+        /* two squats. Each one: a deep breath into the belly, down, up, and the breath let go */
+        else{v=cl((u-.47)/.46);w=v>=1?1:v*2%1;P=squat(ss(.2,.5,w)-ss(.52,.8,w),0,ss(0,.18,w)-ss(.82,1,w));}
+        if(!P.bar)P.bar=[xr+.07,HOOK];
         /* the rack he takes the bar from: an upright, its foot, the hook the bar sits on, and a safety arm */
         var rx=xr+.12;kit=[[[rx,0],[rx,1.72]],[[rx+.06,0],[rx+.06,1.72]],[[rx,1.72],[rx+.06,1.72]],[[rx-.34,0],[rx+.3,0]],[[rx-.34,.035],[rx+.3,.035]],
-          [[rx-.075,1.44],[rx,1.44]],[[rx-.075,1.44],[rx-.075,1.475]],[[rx-.3,.74],[rx,.74]],[[rx-.3,.74],[rx-.3,.77]]];
+          [[rx-.075,HOOK-.023],[rx,HOOK-.023]],[[rx-.075,HOOK-.023],[rx-.075,HOOK+.012]],[[rx-.3,.74],[rx,.74]],[[rx-.3,.74],[rx-.3,.77]]];
       }else if(i===1){
-        v=cl((u-.07)/.86);P=bench(still?0:.5-.5*Math.cos(2*TAU*v),-.26);
+        /* two presses. Each one: a deep breath into the chest, down, up, and the breath let go */
+        v=cl((u-.07)/.86);w=v>=1?1:v*2%1;P=still?bench(0,-.26,0):bench(ss(.22,.5,w)-ss(.52,.8,w),-.26,ss(0,.2,w)-ss(.82,1,w));
         kit=[[[-.66,.43],[.36,.43]],[[-.66,.37],[.36,.37]],[[-.66,.43],[-.66,.37]],[[.36,.43],[.36,.37]],[[-.5,.37],[-.5,0]],[[.2,.37],[.2,0]],
           [[-.4,0],[-.4,1.2]],[[-.35,0],[-.35,1.2]],[[-.4,1.2],[-.35,1.2]],[[-.35,1.13],[-.28,1.13]],[[-.28,1.13],[-.28,1.165]]];
       }else{
-        /* two pulls. Each one goes all the way: up, hips through, held. The second is held to the end of the stretch. */
-        if(i===2){v=cl((u-.06)/.74);P=still?dead(1,0,1):v<.5?dead(ss(0,.24,v)-ss(.36,.5,v),0,ss(.24,.29,v)-ss(.33,.36,v)):dead(ss(.56,.82,v),0,ss(.82,.9,v));}
+        /* two pulls. Each one: the slack comes out of the bar first, then the drive, then hips through and held. The second is held to the end of the stretch. */
+        if(i===2){v=cl((u-.06)/.74);P=still?dead(1,0,1,1):dead(ss(.11,.26,v)-ss(.36,.46,v)+ss(.62,.82,v),0,ss(.26,.31,v)-ss(.335,.36,v)+ss(.82,.9,v),ss(.02,.11,v)-ss(.46,.5,v)+ss(.52,.62,v));}
         else{
           /* the last stretch: the bar is back on the floor; he walks to the door, switches the light off and goes */
           var xe=xs+.315;
