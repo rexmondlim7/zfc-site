@@ -84,6 +84,14 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
 /* with the gym on, every line of text carries a soft halo of the page's own black, so a bright line passing behind never touches a letter */
 .gymon main,.gymon footer{text-shadow:0 0 3px var(--pitch),0 0 9px var(--pitch),0 0 18px var(--pitch)}
 .gymon .btn,.gymon .thumb a{text-shadow:none}
+/* the application button catches the light once, when he locks out the last deadlift */
+#formlink{position:relative;overflow:hidden}
+@media (prefers-reduced-motion:no-preference){
+  #formlink.lit::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 32%,rgba(255,255,255,.75) 50%,transparent 68%);transform:translateX(-110%);animation:sweep 1.25s cubic-bezier(.45,.05,.35,1) 1 both}
+  @keyframes sweep{to{transform:translateX(110%)}}
+}
+/* when the gym's light goes off, the gold mark in the footer is the last light on */
+.gymon .foot-mark{filter:brightness(calc(1 + .3*(1 - var(--lamp,1)))) drop-shadow(0 0 calc((1 - var(--lamp,1))*7px) rgba(235,205,111,.95)) drop-shadow(0 0 calc((1 - var(--lamp,1))*22px) rgba(235,205,111,.55))}
 
 /* ---------- hero ---------- */
 .hero{position:relative;overflow:hidden;padding:18px 0 56px}
@@ -367,7 +375,6 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
     <div class="services">
       <article class="service">
         <h3>Strength and conditioning</h3>
-        <p>Tailored training for strength and performance you can measure.</p>
       </article>
       <article class="service">
         <h3>Return to training</h3>
@@ -375,7 +382,6 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
       </article>
       <article class="service">
         <h3>Everyday nutrition</h3>
-        <p>Everyday eating habits, discussed alongside your training.</p>
       </article>
     </div>
   </div>
@@ -546,6 +552,23 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
     var c=cv.getContext('2d'),sc=mk(),off=mk(),g1=mk(),g2=mk(),q=sc.getContext('2d');
     var still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
     var HP=Math.PI/2,TAU=Math.PI*2,W=0,H=0,k=1,raf=0,idle=0,HOOK=1.416,UNDER=(1.463-1.416)/.663;
+    /* THE CLEAR GAPS. The photos and the two kinds of card are solid, so behind them he cannot be seen. For each stretch of the story, BOX is the
+       room he takes up (metres: left, right, floor, top). plan() works out, down the length of the stretch, how much of that box is in the clear,
+       and warp() spends the story where he can be seen: it moves on while he is in the open and all but waits while he is hidden. So the bottom
+       of a squat, the bar on the chest and the lockout fall in the gaps between photos, on every size of screen. A short gap gets one rep, not two. */
+    var BOX=[[-.42,.5,0,1.72],[-.5,.72,.05,1.42],[-.5,.32,0,1.8],[-.6,.3,0,1.8]],STEP=6,maps=[],reps=[2,2,2],planned='',lit=false,lamp=1,
+      btn=$('formlink'),panel=$('enquiry'),foot=document.querySelector('.foot-mark'),NAMES=['SQUAT','BENCH','DEADLIFT'];
+    function plan(bs){
+      var y=window.pageYOffset,s=Math.min((H-10)/2.9,(W-12)/1.62),r=cv.getBoundingClientRect(),ox=r.left+W/2,oy=r.top+H-8,
+        sol=[].map.call(document.querySelectorAll('.portrait,.space-photo,.panel,.partner'),function(e){var b=e.getBoundingClientRect();return [b.left,b.right,b.top+y,b.bottom+y];});
+      maps=BOX.map(function(bx,i){var L=ox+bx[0]*s,R=ox+bx[1]*s,T=oy-bx[3]*s,B=oy-bx[2]*s,area=(R-L)*(B-T),cum=[0],t=0,eff=0,n=Math.max(1,Math.ceil((bs[i+1]-bs[i])/STEP));
+        for(var j=0;j<n;j++){var yy=bs[i]+(j+.5)*STEP,cov=0,c;
+          sol.forEach(function(q){cov+=Math.max(0,Math.min(R,q[1])-Math.max(L,q[0]))*Math.max(0,Math.min(B,q[3]-yy)-Math.max(T,q[2]-yy));});
+          c=1-Math.min(1,cov/area);eff+=c*c*STEP;t+=.03+c*c;cum.push(t);}
+        return {cum:cum,eff:eff};});
+      reps=[2,maps[1].eff>=330?2:1,maps[2].eff>=520?2:1];
+    }
+    function warp(i,lin){var m=maps[i];if(!m)return lin;var n=m.cum.length-1,p=lin*n,j=Math.min(n-1,Math.floor(p));return (m.cum[j]+(m.cum[j+1]-m.cum[j])*(p-j))/m.cum[n];}
     document.documentElement.className+=' gymon';
     function lerp(a,b,t){return a+(b-a)*t;}
     function cl(x){return Math.max(0,Math.min(1,x));}
@@ -604,9 +627,11 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
         i,u,f;
       /* each stretch is given room: the walk out at least a screen and a bit, each lift most of a screen */
       bs[3]=Math.max(0,Math.min(bs[3],max-vh*1.15));bs[2]=Math.max(0,Math.min(bs[2],bs[3]-vh*.8));bs[1]=Math.max(0,Math.min(bs[1],bs[2]-vh*.8));
-      i=y<bs[1]?0:y<bs[2]?1:y<bs[3]?2:3;u=cl((y-bs[i])/Math.max(1,bs[i+1]-bs[i]));
+      i=y<bs[1]?0:y<bs[2]?1:y<bs[3]?2:3;
+      var key=bs.map(Math.round).join()+','+W+','+H;if(key!==planned){planned=key;plan(bs);}
+      u=warp(i,cl((y-bs[i])/Math.max(1,bs[i+1]-bs[i])));
       var s=Math.min((H-10)/2.9,(W-12)/1.62),ox=W/2,oy=H-8,half=W/2/s,
-        xr=Math.min(.55,half-.26),dx=wide?-half+.28:-half-.56,xs=dx+1.18,xin=-half-.5,L=1,P,kit=[],rings=[],v,x,w;
+        xr=Math.min(.55,half-.26),dx=wide?-half+.28:-half-.56,xs=dx+1.18,xin=-half-.5,L=1,P,kit=[],rings=[],v,x,w,lock=false;
       f=(i===0?1:ss(0,.07,u))*(i===3?1:ss(1,.93,u));
       if(i===0){
         var xw=xs-.315;
@@ -626,13 +651,18 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
           [[rx-.075,HOOK-.023],[rx,HOOK-.023]],[[rx-.075,HOOK-.023],[rx-.075,HOOK+.012]],[[rx-.3,.74],[rx,.74]],[[rx-.3,.74],[rx-.3,.77]]];
       }else if(i===1){
         /* two presses. Each one: a breath into the chest, held all the way down and all the way back up, a beat at the top, then let go */
-        v=cl((u-.07)/.86);w=v>=1?1:v*2%1;P=still?bench(0,-.26,0):bench(ss(.2,.48,w)-ss(.5,.76,w),-.26,ss(0,.16,w)-ss(.87,1,w));
+        v=cl((u-.07)/.86);w=v>=1?1:v*reps[1]%1;P=still?bench(0,-.26,0):bench(ss(.2,.48,w)-ss(.5,.76,w),-.26,ss(0,.16,w)-ss(.87,1,w));
         kit=[[[-.66,.43],[.36,.43]],[[-.66,.37],[.36,.37]],[[-.66,.43],[-.66,.37]],[[.36,.43],[.36,.37]],[[-.5,.37],[-.5,0]],[[.2,.37],[.2,0]],
           [[-.4,0],[-.4,1.2]],[[-.35,0],[-.35,1.2]],[[-.4,1.2],[-.35,1.2]],[[-.35,1.13],[-.28,1.13]],[[-.28,1.13],[-.28,1.165]]];
       }else{
         /* two pulls. Each one: he braces (a breath into the belly, held), pulls the slack out of the bar, and only then drives it up; hips through, held, and the breath let go at the top. */
-        if(i===2){v=cl((u-.06)/.74);P=still?dead(1,0,1,1,0):dead(ss(.12,.26,v)-ss(.36,.46,v)+ss(.63,.82,v),0,ss(.26,.31,v)-ss(.335,.36,v)+ss(.82,.9,v),
-          ss(.05,.12,v)-ss(.46,.5,v)+ss(.55,.63,v),ss(0,.05,v)-ss(.31,.345,v)+ss(.5,.55,v)-ss(.93,1,v));}
+        if(i===2){v=cl((u-.06)/.74);
+          P=still?dead(1,0,1,1,0):reps[2]>1?dead(ss(.12,.26,v)-ss(.36,.46,v)+ss(.63,.82,v),0,ss(.26,.31,v)-ss(.335,.36,v)+ss(.82,.9,v),
+            ss(.05,.12,v)-ss(.46,.5,v)+ss(.55,.63,v),ss(0,.05,v)-ss(.31,.345,v)+ss(.5,.55,v)-ss(.93,1,v))
+            /* where there is room for only one pull, it is the whole of one, done early so it is over before the application panel comes up
+               in front of him: brace, slack, drive, hips through, then held to the end */
+            :dead(ss(.2,.46,v),0,ss(.46,.58,v),ss(.08,.2,v),ss(0,.08,v)-ss(.92,1,v));
+          lock=!still&&v>=(reps[2]>1?.9:.58);}
         else{
           /* the last stretch: the bar is back on the floor; he walks to the door, switches the light off and goes */
           var xe=xs+.315;
@@ -640,7 +670,7 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
           else if(u<.45){x=lerp(0,xe,(u-.1)/.35);P=turn(walk(x,TAU*x/1.25,false,Math.min(1,-x/.3,(x-xe)/.3),0),x);}
           else if(u<.62){L=1-ss(.52,.56,u);P=turn(walk(xe,0,false,0,ss(.45,.49,u)*(1-ss(.585,.62,u))),xe);}
           else{L=0;x=lerp(xe,xin-.15,cl((u-.62)/.26));P=turn(walk(x,TAU*x/1.25,false,Math.min(1,(xe-x)/.3),0),x);}
-          P.bar=[.36,.225];
+          P.bar=[.36,.225];lock=!still&&u<.1;
         }
         /* the platform, and two plates waiting beside it */
         kit=[[[-.95,0],[1.05,0]],[[-.95,-.03],[1.05,-.03]],[[-.95,0],[-.95,-.03]],[[1.05,0],[1.05,-.03]]];
@@ -679,7 +709,11 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
       if(P.path){var y0=px([0,P.path[0]])[1],y1=px([0,P.path[1]])[1],edge=bp[0]+.225*s+12;
         q.lineWidth=1;q.strokeStyle='rgba(235,205,111,.4)';q.setLineDash([1,5]);q.beginPath();q.moveTo(edge,y0);q.lineTo(edge,y1);q.stroke();q.setLineDash([]);
         q.beginPath();q.moveTo(edge-4,y0);q.lineTo(edge+4,y0);q.moveTo(edge-4,y1);q.lineTo(edge+4,y1);q.stroke();
-        q.strokeStyle='rgba(246,231,180,.95)';q.lineWidth=1.5;q.beginPath();q.moveTo(edge-6,bp[1]);q.lineTo(edge+6,bp[1]);q.stroke();}
+        q.strokeStyle='rgba(246,231,180,.95)';q.lineWidth=1.5;q.beginPath();q.moveTo(edge-6,bp[1]);q.lineTo(edge+6,bp[1]);q.stroke();
+        /* the lift's name, set small along that line, the way a measurement is noted on a drawing */
+        if(!still&&i<3){q.save();q.translate(edge+14,(y0+y1)/2);q.rotate(-HP);q.font='600 9px "ZFC Display",sans-serif';q.textBaseline='middle';q.fillStyle='rgba(235,205,111,.7)';
+          var cs=NAMES[i].split(''),tw=-3.4,cx;cs.forEach(function(ch){tw+=q.measureText(ch).width+3.4;});cx=-tw/2;
+          cs.forEach(function(ch){q.fillText(ch,cx,0);cx+=q.measureText(ch).width+3.4;});q.restore();}}
       /* the lifter stands in front of the room: whatever is behind the body is taken out first, then the body is drawn as one clean outline */
       var lw=Math.max(1.6,s*.0075),parts=P.parts.map(function(p){return [px(p[0]),px(p[1]),p[2]*s,p[3]*s];});
       q.globalAlpha=1;q.globalCompositeOperation='destination-out';q.fillStyle='rgba(0,0,0,'+f+')';q.beginPath();parts.forEach(function(p){cap(q,p[0],p[1],p[2],p[3]);});q.fill();
@@ -699,13 +733,22 @@ body::after{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;opac
       q.globalAlpha=1;
       /* nothing at all behind the first screen until the page starts to move */
       c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,W,H);c.globalAlpha=ss(0,vh*.12,y);c.drawImage(sc,0,0,W,H);c.globalAlpha=1;
-      cv._ms=performance.now()-T0;
+      /* at the last lockout, once the application panel has cleared his head and its button is on the screen, the button catches the light once */
+      var on=false;if(lock&&btn&&panel){var bb=btn.getBoundingClientRect();on=bb.top>40&&bb.bottom<vh-70&&panel.getBoundingClientRect().bottom<=cv.getBoundingClientRect().top+oy-1.5*s;}
+      /* once per pass: the sweep starts as the moment arrives and is left to finish, however fast the page is moving */
+      if(on&&!lit){btn.classList.remove('lit');void btn.offsetWidth;btn.classList.add('lit');}lit=on;
+      /* when he switches the light off, the gold mark in the footer is the last light left on */
+      var lm=i===3?Math.round(L*20)/20:1;if(lm!==lamp&&foot){lamp=lm;foot.style.setProperty('--lamp',lm);}
+      cv._ms=performance.now()-T0;cv._u=[i,u,reps[1],reps[2]];
     }
     function kick(){if(!raf)raf=requestAnimationFrame(draw);}
     /* bright while the page moves, a faint trace once it rests */
     function moved(){kick();if(still)return;cv.className='lifter live';clearTimeout(idle);idle=setTimeout(function(){cv.className='lifter';},700);}
     window.addEventListener('scroll',moved,{passive:true});
     window.addEventListener('resize',size);window.addEventListener('load',size);
+    /* the trainers' row is swiped sideways on a phone, which moves what hides him: plan again */
+    var row=document.querySelector('.trainers');if(row)row.addEventListener('scroll',function(){planned='';kick();},{passive:true});
+    if(document.fonts&&document.fonts.load)document.fonts.load('600 9px "ZFC Display"').then(kick,function(){});
     size();
   })();
 
